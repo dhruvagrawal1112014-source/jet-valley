@@ -217,3 +217,5 @@ export function nozzleSkin() {
 export const canopyGlass = () => lit(new THREE.MeshPhysicalMaterial({
   color: '#0d1a22', roughness: 0.06, metalness: 0, ior: 1.52, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide,
 }));
+
+export const missileSkin = () => lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, side: THREE.DoubleSide }));

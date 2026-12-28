@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { terrainMaterial } from './terrain-material.js';
 import { Trees } from './trees.js';
 
-const SIZE = 600, SEGS = 40, RADIUS = 4, TREES = 70, BED = SEGS * 12;
+export const SIZE = 600;
+const SEGS = 40, RADIUS = 4, TREES = 70, BED = SEGS * 12;
 
 const hash = (x, z) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263);
@@ -32,6 +33,17 @@ export function heightAt(x, z) {
   const ridge = 1 - Math.abs(fbm(x * 0.0022, z * 0.0022) * 2 - 1);
   return lerp(-9, 10, smooth(25, 75, d)) + fbm(x * 0.012, z * 0.012) * 14 * smooth(40, 120, d)
     + walls * (90 + ridge * ridge * 430);
+}
+
+// Where the trees of one piece of land stand.
+export function treeSpots(cx, cz) {
+  const spots = [];
+  for (let i = 0; i < TREES; i++) {
+    const x = (cx + 0.5) * SIZE + hash(cx * 997 + i, cz * 31 + 5) * SIZE - SIZE / 2, z = (cz + 0.5) * SIZE + hash(cx * 61 + 9, cz * 883 + i) * SIZE - SIZE / 2;
+    const h = heightAt(x, z);
+    if (h >= 9 && h <= 170) spots.push({ x, y: h - 1, z, scale: 0.6 + hash(i, cx + cz * 7) * 0.8, pick: hash(cx * 131 + i, cz * 17 + 3) });
+  }
+  return spots;
 }
 
 export class Terrain {
@@ -87,14 +99,7 @@ export class Terrain {
     const mesh = new THREE.Mesh(geo, this.mat);
     mesh.receiveShadow = true;
 
-    const spots = [];
-    for (let i = 0; i < TREES; i++) {
-      const x = hash(cx * 997 + i, cz * 31 + 5) * SIZE - SIZE / 2, z = hash(cx * 61 + 9, cz * 883 + i) * SIZE - SIZE / 2;
-      const h = heightAt(x + ox, z + oz);
-      if (h < 9 || h > 170) continue;
-      spots.push({ x: x + ox, y: h - 1, z: z + oz, scale: 0.6 + hash(i, cx + cz * 7) * 0.8, pick: hash(cx * 131 + i, cz * 17 + 3) });
-    }
-    const trees = this.trees.plant(spots);
+    const trees = this.trees.plant(treeSpots(cx, cz));
     const group = new THREE.Group();
     group.add(mesh, trees);
     this.scene.add(group);

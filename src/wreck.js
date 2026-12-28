@@ -61,7 +61,7 @@ export class Wreck {
       m.updateMatrix();
       const whole = m.geometry.clone().applyMatrix4(m.matrix), type = m.geometry.type;
       let pieces = [whole];
-      if (type === 'LatheGeometry') pieces = [cut(whole, 2, -3.4, false), cut(cut(whole, 2, -3.4, true), 2, 2.6, false), cut(whole, 2, 2.6, true)];
+      if (type === 'LatheGeometry' && !m.userData.engine) pieces = [cut(whole, 2, -3.4, false), cut(cut(whole, 2, -3.4, true), 2, 2.6, false), cut(whole, 2, 2.6, true)];
       whole.computeBoundingBox();
       const span = whole.boundingBox;
       if (type === 'ExtrudeGeometry' && span.max.x - span.min.x > 4) { const right = span.max.x > 3; pieces = [cut(whole, 0, right ? 3.3 : -3.3, right), cut(whole, 0, right ? 3.3 : -3.3, !right)]; }
@@ -72,8 +72,8 @@ export class Wreck {
         const mesh = new THREE.Mesh(geo, m.material);
         mesh.castShadow = mesh.receiveShadow = true;
         this.group.add(mesh);
-        const heavy = type === 'LatheGeometry';
-        this.parts.push({ mesh, home, burns: heavy || type === 'CylinderGeometry', body: new Body(size, heavy ? 2600 : 60 + size.x * size.z * 45) });
+        const heavy = type === 'LatheGeometry', small = size.length() < 4.2 && !m.geometry.type.includes('Cyl');
+        this.parts.push({ mesh, home, burns: heavy && !small, body: new Body(size, heavy ? 2200 : 60 + size.x * size.z * 45) });
       }
     }
     // Torn scraps of skin.

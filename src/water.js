@@ -141,10 +141,10 @@ void main() {
   // Water body: turquoise over the shallows, deep blue-green in the channel.
   vec3 light = (sunLight * sun * .22 + skyLight) / PI * 1.5;
   float thick = depth / max(V.y * .6 + .4, .2);
-  vec3 body = mix(vec3(.075, .50, .45), vec3(.030, .245, .27), 1. - exp(-depth * .42));
-  body = mix(body, vec3(.008, .070, .115), 1. - exp(-max(depth - 1.5, 0.) * .34));
+  vec3 body = mix(vec3(.07, .33, .33), vec3(.030, .165, .215), 1. - exp(-depth * .42));
+  body = mix(body, vec3(.012, .060, .105), 1. - exp(-max(depth - 1.5, 0.) * .34));
   // Light through the thin tops of the waves.
-  body += vec3(.02, .16, .14) * smoothstep(.1, .9, vWorld.y) * (.4 + .6 * pow(max(dot(-V, sunDir), 0.), 2.));
+  body += vec3(.03, .13, .13) * smoothstep(.1, .9, vWorld.y) * (.4 + .6 * pow(max(dot(-V, sunDir), 0.), 2.));
   body *= light;
   float opacity = 1. - exp(-thick * .62);
 

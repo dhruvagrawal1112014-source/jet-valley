@@ -2,7 +2,7 @@
 // The sun does not move, so it is solved once at start-up into a small lookup texture.
 import * as THREE from 'three';
 
-const ELEVATION = 10 * Math.PI / 180, AZIMUTH = 4 * Math.PI / 180; // azimuth measured from straight down the valley (-z)
+const ELEVATION = 7.5 * Math.PI / 180, AZIMUTH = 4 * Math.PI / 180; // azimuth measured from straight down the valley (-z)
 export const SUN_DIR = new THREE.Vector3(Math.sin(AZIMUTH) * Math.cos(ELEVATION), Math.sin(ELEVATION), -Math.cos(AZIMUTH) * Math.cos(ELEVATION));
 const SUN_POWER = 17; // sunlight above the atmosphere, in scene units
 
@@ -48,11 +48,13 @@ function scatter(dir) {
     }
     R += dR; M += dM; O += dO;
   }
-  return out;
+  // Dusty evening air: gold and rose instead of plain white around the sun.
+  const near = Math.max(0, mu) ** 3;
+  return out.map((v, c) => v * (1 + near * ([1.14, 0.75, 0.54][c] - 1)) * [1.06, 0.94, 0.99][c]);
 }
 
 const direct = depthToSpace(200, SUN_DIR.y, 40);
-export const SUN_LIGHT = new THREE.Vector3(...[0, 1, 2].map(c => SUN_POWER * transmit(direct, c))); // after the air has reddened it
+export const SUN_LIGHT = new THREE.Vector3(...[0, 1, 2].map(c => SUN_POWER * transmit(direct, c) * [1.2, 0.83, 0.6][c])); // after the air has reddened it
 export const SKY_LIGHT = new THREE.Vector3(); // light falling on level ground from the whole sky
 
 const data = new Uint16Array(W * H * 4);

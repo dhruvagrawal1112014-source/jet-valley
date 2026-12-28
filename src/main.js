@@ -8,6 +8,8 @@ import { SunMask } from './sunmask.js';
 import { Clouds } from './clouds.js';
 import { Atmosphere, sceneTarget } from './atmosphere.js';
 import { Water } from './water.js';
+import { Landmarks } from './landmarks.js';
+import { Wingmen } from './wingmen.js';
 import { Wreck } from './wreck.js';
 import { Film } from './film.js';
 import { Recorder, FPS } from './record.js';
@@ -39,10 +41,13 @@ const terrain = new Terrain(scene, touch ? 4 : 8);
 const water = new Water(scene, terrain.bed, touch ? 0.35 : 0.5, atmosphere, dome);
 const jet = new Jet(scene);
 const wreck = new Wreck(scene, jet, water.foamMap);
-const film = new Film(jet.model);
+const landmarks = new Landmarks(scene);
+const wingmen = new Wingmen(scene, jet);
+const film = new Film(jet.model, wingmen.all.map(w => w.model));
 const sound = new Sound();
 const input = new Input(renderer.domElement, $('boost'));
 terrain.update(jet.position, Infinity);
+landmarks.update(jet.position, Infinity);
 
 document.documentElement.classList.toggle('touch', touch);
 $('help').innerHTML = touch ? 'Drag to steer'
@@ -90,6 +95,8 @@ function step(dt) {
     $('msg').style.opacity = 0;
   }
   terrain.update(jet.position);
+  landmarks.update(jet.position);
+  wingmen.update(dt, jet);
   updateCamera(dt);
   water.update(dt, jet);
   clouds.update(dt, jet);
@@ -100,8 +107,8 @@ function step(dt) {
     spray: water.wake.strength, turn: Math.min(1, Math.abs(jet.roll) * 0.6 + Math.abs(jet.pitch) * 0.6),
     crashed: jet.crashed, overWater: heightAt(jet.position.x, jet.position.z) < 0,
   });
-  $('spd').textContent = Math.round(jet.speed * 3.6);
-  $('alt').textContent = Math.max(0, Math.round(jet.position.y));
+  $('spd').textContent = Math.round(jet.speed * 1.944);
+  $('alt').textContent = Math.max(0, Math.round(jet.position.y * 3.281));
 }
 
 updateCamera(0, true);
@@ -143,6 +150,7 @@ function place(a, b, t) {
   camera.updateProjectionMatrix();
   water.time = a.time + (b.time - a.time) * t;
   wreck.place(t);
+  wingmen.place(t);
 }
 function filmFrame() {
   const before = pose();
@@ -160,6 +168,7 @@ function filmFrame() {
   camera.updateProjectionMatrix();
   water.time = after.time;
   wreck.place(1);
+  wingmen.place(1);
 }
 
 const recorder = new Recorder(renderer.domElement);
@@ -205,7 +214,10 @@ function showList(ms) {
   perf.reset();
 }
 
-const pace = new Pace(fullRatio, ratio => renderer.setPixelRatio(ratio));
+// Six bars: full sharpness, or fewer when Pace has lowered it to stay smooth.
+const showQuality = ratio => [...$('bars').children].forEach((bar, i) => bar.classList.toggle('on', i < Math.round(6 * ratio / fullRatio)));
+showQuality(fullRatio);
+const pace = new Pace(fullRatio, ratio => { renderer.setPixelRatio(ratio); showQuality(ratio); });
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   if (recorder.active) {
@@ -234,10 +246,10 @@ function watchScene() {
   scene.traverse(o => {
     if (o.watched || !(o.isMesh || o.isPoints)) return;
     o.watched = true;
-    wrap(o, o === dome ? 'Sky' : o === water.mesh ? 'Water surface' : o.isPoints ? 'Spray' : o.isInstancedMesh ? 'Trees' : o.material === terrain.mat ? 'Terrain' : 'Jet');
+    wrap(o, o.name || (o === dome ? 'Sky' : o === water.mesh ? 'Water surface' : o.isPoints ? 'Spray' : o.isInstancedMesh ? 'Trees' : o.material === terrain.mat ? 'Terrain' : 'Jet'));
   });
 }
 const shadows = renderer.shadowMap.render;
 renderer.shadowMap.render = (...a) => timed('Sun shadows', () => shadows.apply(renderer.shadowMap, a));
 
-window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, wreck, recorder, step, draw, filmFrame }; // for the console and tests
+window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, wreck, landmarks, wingmen, recorder, step, draw, filmFrame }; // for the console and tests

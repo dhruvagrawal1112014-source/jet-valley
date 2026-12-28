@@ -15,9 +15,9 @@ const pass = (uniforms, fragment, extra = {}) => new THREE.ShaderMaterial({
 });
 
 export class Film {
-  constructor(jetModel) {
+  constructor(jetModel, others = []) {
     this.jet = jetModel;
-    jetModel.traverse(o => o.layers.enable(1)); // so the velocity pass can draw the jet alone
+    for (const m of [jetModel, ...others]) m.traverse(o => o.layers.enable(1)); // so the velocity pass can draw the jets alone; the others keep pace with the first
     this.lit = target();      // finished scene in linear light
     this.sum = target();      // several sub-frames added up, when recording
     this.velocity = target({ depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -129,8 +129,9 @@ export class Film {
         c = filmic(c);
         // Blue shadows, warm highlights, neutral in between.
         float y = dot(c, vec3(.2126, .7152, .0722));
-        c *= mix(vec3(.86, .97, 1.20), vec3(1.), smoothstep(0., .16, y));
-        c *= mix(vec3(1.), vec3(1.02, 1., .94), smoothstep(.22, .8, y));
+        c *= mix(vec3(1.0, .93, 1.14), vec3(1.), smoothstep(0., .16, y));
+        c *= mix(vec3(1.), vec3(1.10, .955, .86), smoothstep(.08, .55, y));
+        c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.12), 0.); // a little richer
         c += vec3(.0004, .0009, .0022); // lifted blue blacks
         // Ease the last few percent, so only the sun itself reaches paper white.
         c = mix(c, .90 + .085 * (1. - exp(-(c - .90) / .085)), step(.90, c));

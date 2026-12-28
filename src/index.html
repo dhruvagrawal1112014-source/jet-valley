@@ -5,22 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jet Valley</title>
 <style>
+  /*FONTS*/
   html,body{margin:0;height:100%;overflow:hidden;background:#b9cfdd;font-family:ui-monospace,Menlo,Consolas,monospace;color:#fff}
   canvas{display:block;touch-action:none}
   .hud{position:fixed;pointer-events:none;text-shadow:0 1px 4px #0009;user-select:none;-webkit-user-select:none}
-  #stats{left:24px;bottom:24px;display:flex;gap:28px}
-  #stats b{display:block;font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
-  #stats span{font-size:13px}
+  #stats{left:26px;bottom:20px;font-family:Barlow Condensed,Arial Narrow,sans-serif}
+  #quality{display:flex;align-items:center;gap:4px;font-size:15px;letter-spacing:.09em;margin-bottom:4px}
+  #quality span{margin-right:10px}
+  #bars{display:flex;gap:4px}
+  #bars i{width:20px;height:7px;background:#ffffff55}
+  #bars i.on{background:#ff7a2f}
+  #dials{display:flex;gap:24px}
+  #dials div{display:flex;align-items:baseline;gap:6px}
+  #stats b{font:italic 800 58px/1 Barlow Condensed,Arial Narrow,sans-serif;font-variant-numeric:tabular-nums;min-width:1.45em}
+  #dials span{font-size:17px;font-weight:600;opacity:.8}
   #help{left:24px;top:20px;font-size:14px;line-height:1.6;transition:opacity 1s}
   #msg{inset:0;display:grid;place-items:center;font-size:32px;font-weight:600;opacity:0;transition:opacity .2s}
   #rec{right:24px;top:20px;font-size:14px}
   #boost{display:none;position:fixed;right:24px;bottom:24px;width:88px;height:88px;border-radius:50%;border:2px solid #fff;background:#0b1c2a88;color:#fff;font:600 15px inherit;touch-action:none;user-select:none;-webkit-user-select:none}
   .touch #boost{display:block}
+  @media (max-width:520px){#stats{left:18px}#stats b{font-size:40px}#dials{gap:12px}#dials span{font-size:14px}}
 </style>
 </head>
 <body>
 <div id="help" class="hud"></div>
-<div id="stats" class="hud"><div><b id="spd">0</b><span>km/h</span></div><div><b id="alt">0</b><span>m altitude</span></div></div>
+<div id="stats" class="hud"><div id="quality"><span>GRAPHICS</span><div id="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div id="dials"><div><b id="spd">0</b><span>KTS</span></div><div><b id="alt">0</b><span>FT</span></div></div></div>
 <div id="msg" class="hud"></div>
 <div id="rec" class="hud"></div>
 <button id="boost">Boost</button>
