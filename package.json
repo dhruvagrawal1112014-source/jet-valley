@@ -1,0 +1,1 @@
+{"name":"jet-valley","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"mp4-muxer":"^5.2.2","three":"^0.188.0"},"devDependencies":{"esbuild":"^0.28.2"}}
