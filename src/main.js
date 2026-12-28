@@ -8,6 +8,7 @@ import { SunMask } from './sunmask.js';
 import { Clouds } from './clouds.js';
 import { Atmosphere, sceneTarget } from './atmosphere.js';
 import { Water } from './water.js';
+import { Wreck } from './wreck.js';
 import { Film } from './film.js';
 import { Recorder, FPS } from './record.js';
 import { Sound } from './sound.js';
@@ -37,6 +38,7 @@ const frame = sceneTarget(4);
 const terrain = new Terrain(scene, touch ? 4 : 8);
 const water = new Water(scene, terrain.bed, touch ? 0.35 : 0.5, atmosphere, dome);
 const jet = new Jet(scene);
+const wreck = new Wreck(scene, jet, water.foamMap);
 const film = new Film(jet.model);
 const sound = new Sound();
 const input = new Input(renderer.domElement, $('boost'));
@@ -77,6 +79,7 @@ function step(dt) {
   const controls = input.read();
   jet.update(dt, controls);
   if (jet.crashed && !wasCrashed) {
+    wreck.start(jet);
     respawnIn = 1.6;
     $('msg').textContent = 'Crashed';
     $('msg').style.opacity = 1;
@@ -90,6 +93,7 @@ function step(dt) {
   updateCamera(dt);
   water.update(dt, jet);
   clouds.update(dt, jet);
+  wreck.update(dt, jet);
   lighting.update(jet);
   sound.update({
     speed: (jet.speed - BRAKE) / (BOOST - BRAKE), throttle: controls.boost ? 1 : controls.brake ? 0.1 : 0.5,
@@ -101,10 +105,17 @@ function step(dt) {
 }
 
 updateCamera(0, true);
+// Prepare the crash materials now, so the first crash does not stutter.
+wreck.group.visible = wreck.puffs.points.visible = true;
+renderer.setRenderTarget(frame);
+renderer.compile(scene, camera);
+renderer.setRenderTarget(null);
+wreck.group.visible = wreck.puffs.points.visible = false;
 // The scene in linear light: sun test map, mirrored view, the scene itself, then the air in front.
 function expose() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   camera.updateMatrixWorld();
+  terrain.trees.update(camera.position, terrain.chunks);
   timed('Mountain shadow map', () => sunMask.update(renderer, jet.position));
   water.prepare(renderer, scene, camera);
   frame.setSize(size.x, size.y);
@@ -131,6 +142,7 @@ function place(a, b, t) {
   camera.fov = a.fov + (b.fov - a.fov) * t;
   camera.updateProjectionMatrix();
   water.time = a.time + (b.time - a.time) * t;
+  wreck.place(t);
 }
 function filmFrame() {
   const before = pose();
@@ -147,6 +159,7 @@ function filmFrame() {
   camera.position.copy(after.eye); camera.quaternion.copy(after.gaze); camera.fov = after.fov;
   camera.updateProjectionMatrix();
   water.time = after.time;
+  wreck.place(1);
 }
 
 const recorder = new Recorder(renderer.domElement);
@@ -227,4 +240,4 @@ function watchScene() {
 const shadows = renderer.shadowMap.render;
 renderer.shadowMap.render = (...a) => timed('Sun shadows', () => shadows.apply(renderer.shadowMap, a));
 
-window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, recorder, step, draw, filmFrame }; // for the console and tests
+window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, wreck, recorder, step, draw, filmFrame }; // for the console and tests

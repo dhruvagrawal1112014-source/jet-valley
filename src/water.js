@@ -185,7 +185,7 @@ export class Water {
     this.time = 0;
     this.waves = new Waves();
     this.wake = new Wake();
-    const foamMap = foamTexture();
+    const foamMap = this.foamMap = foamTexture();
     this.spray = new Spray(scene, foamMap);
     this.mirrorScale = mirrorScale;
     this.target = new THREE.WebGLRenderTarget(16, 16, {

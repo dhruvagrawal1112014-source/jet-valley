@@ -1,7 +1,7 @@
 // Endless valley: a height function plus a ring of chunks around the player.
 import * as THREE from 'three';
 import { terrainMaterial } from './terrain-material.js';
-import { maskSun } from './sunmask.js';
+import { Trees } from './trees.js';
 
 const SIZE = 600, SEGS = 40, RADIUS = 4, TREES = 70, BED = SEGS * 12;
 
@@ -39,9 +39,7 @@ export class Terrain {
     this.scene = scene;
     this.chunks = new Map();
     this.mat = terrainMaterial(anisotropy);
-    this.treeGeo = new THREE.ConeGeometry(4, 15, 6).translate(0, 7, 0);
-    this.treeMat = new THREE.MeshStandardMaterial({ color: '#34523a', roughness: 1, flatShading: true });
-    this.treeMat.onBeforeCompile = maskSun;
+    this.trees = new Trees(scene, anisotropy);
     // Ground height per mesh vertex, wrapped around the world, for the water shader.
     const data = new Uint16Array(BED * BED).fill(THREE.DataUtils.toHalfFloat(50));
     const texture = new THREE.DataTexture(data, BED, BED, THREE.RedFormat, THREE.HalfFloatType);
@@ -89,19 +87,14 @@ export class Terrain {
     const mesh = new THREE.Mesh(geo, this.mat);
     mesh.receiveShadow = true;
 
-    const trees = new THREE.InstancedMesh(this.treeGeo, this.treeMat, TREES), o = new THREE.Object3D();
-    trees.castShadow = true;
-    let count = 0;
+    const spots = [];
     for (let i = 0; i < TREES; i++) {
       const x = hash(cx * 997 + i, cz * 31 + 5) * SIZE - SIZE / 2, z = hash(cx * 61 + 9, cz * 883 + i) * SIZE - SIZE / 2;
       const h = heightAt(x + ox, z + oz);
       if (h < 9 || h > 170) continue;
-      o.position.set(x + ox, h - 1, z + oz);
-      o.scale.setScalar(0.6 + hash(i, cx + cz * 7) * 0.8);
-      o.updateMatrix();
-      trees.setMatrixAt(count++, o.matrix);
+      spots.push({ x: x + ox, y: h - 1, z: z + oz, scale: 0.6 + hash(i, cx + cz * 7) * 0.8, pick: hash(cx * 131 + i, cz * 17 + 3) });
     }
-    trees.count = count;
+    const trees = this.trees.plant(spots);
     const group = new THREE.Group();
     group.add(mesh, trees);
     this.scene.add(group);
