@@ -145,6 +145,7 @@ void main() {
   body = mix(body, vec3(.012, .060, .105), 1. - exp(-max(depth - 1.5, 0.) * .34));
   // Light through the thin tops of the waves.
   body += vec3(.03, .13, .13) * smoothstep(.1, .9, vWorld.y) * (.4 + .6 * pow(max(dot(-V, sunDir), 0.), 2.));
+  body = mix(body, vec3(dot(body, vec3(.33))) * vec3(.62, .72, .78), mood.z * .85); // grey under storm clouds
   body *= light;
   float opacity = 1. - exp(-thick * .62);
 

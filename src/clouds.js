@@ -63,6 +63,7 @@ float layerDensity(vec3 p, bool fine) {
   float patches = textureLod(cloudNoise, vec3(q.xz / 5200., .37), 0.).r * .65 + textureLod(cloudNoise, vec3(q.zx / 2300., .81), 0.).r * .35;
   float shape = textureLod(cloudNoise, q / vec3(1150., 900., 1150.), 0.).r;
   float d = (shape - .54) * 1.5 + (patches - .5) * 2.4 + .02 - .5 * h * h - .5 * smoothstep(.14, 0., h);
+  d += mood.z * .85 * smoothstep(0., .1, h);
   if (d <= 0.) return 0.;
   if (fine) { vec3 e = textureLod(cloudNoise, q / 240., 0.).gba; d -= (1. - dot(e, vec3(.55, .3, .15))) * .42 * smoothstep(.75, 0., d); }
   return clamp(d * 2.6, 0., 1.);

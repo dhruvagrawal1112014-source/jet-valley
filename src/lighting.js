@@ -5,6 +5,7 @@ import { SUN_DIR, SUN_LIGHT, SKY_GLSL, skyUniforms } from './sky.js';
 // The sky with hills and lit ground below it, prefiltered for reflections and ambient light.
 // The sun disc is left out because the directional light already supplies it.
 function environment(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer), scene = new THREE.Scene();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 64, 48), new THREE.ShaderMaterial({
     side: THREE.BackSide, uniforms: skyUniforms(),
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -19,21 +20,17 @@ function environment(renderer) {
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
-  const scene = new THREE.Scene();
   scene.add(sky);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const map = pmrem.fromScene(scene, 0, 0.1, 100).texture;
-  pmrem.dispose();
-  sky.geometry.dispose();
-  sky.material.dispose();
-  return map;
+  return () => pmrem.fromScene(scene, 0, 0.1, 100);
 }
 
 export class Lighting {
   constructor(scene, renderer, mapSize) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    scene.environment = environment(renderer);
+    this.scene = scene;
+    this.make = environment(renderer);
+    this.refresh();
     const power = Math.max(...SUN_LIGHT.toArray());
     const sun = this.sun = new THREE.DirectionalLight(new THREE.Color(...SUN_LIGHT.clone().divideScalar(power).toArray()), power);
     sun.castShadow = true;
@@ -48,6 +45,20 @@ export class Lighting {
     this.right = new THREE.Vector3(0, 1, 0).cross(SUN_DIR).normalize();
     this.up = SUN_DIR.clone().cross(this.right);
     this.center = new THREE.Vector3();
+  }
+
+  // A new picture of the sky for reflections, after the weather has changed.
+  refresh() {
+    const old = this.map;
+    this.map = this.make();
+    this.scene.environment = this.map.texture;
+    old?.dispose();
+  }
+  tint(flash) {
+    const power = Math.max(...SUN_LIGHT.toArray());
+    this.sun.color.setRGB(SUN_LIGHT.x / power, SUN_LIGHT.y / power, SUN_LIGHT.z / power, THREE.LinearSRGBColorSpace);
+    this.sun.intensity = power;
+    this.scene.environmentIntensity = 1 + flash * 5;
   }
 
   update(jet) {

@@ -14,6 +14,12 @@ import { Wreck } from './wreck.js';
 import { Film } from './film.js';
 import { Recorder, FPS } from './record.js';
 import { Sound } from './sound.js';
+import { Weather } from './weather.js';
+import { Fight } from './fight.js';
+import { Replay } from './replay.js';
+import { Play } from './play.js';
+import { JETS } from './hangar.js';
+import { FIRST, EVERY, bridgeZ, sceneOf } from './layout.js';
 import { Pace } from './pace.js';
 import { perf, timed, switchTo } from './perf.js';
 
@@ -45,13 +51,18 @@ const landmarks = new Landmarks(scene, terrain.mat);
 const wingmen = new Wingmen(scene, jet, landmarks);
 const film = new Film(jet.model, wingmen.all.map(w => w.model));
 const sound = new Sound();
-const input = new Input(renderer.domElement, $('boost'), $('tricks'));
+const input = new Input(renderer.domElement, $('boost'), $('tricks'), $('arms'));
+const weather = new Weather(scene, lighting, film);
+weather.onThunder = wait => sound.thunder(wait);
+const replay = new Replay(jet, wreck, landmarks);
+let play;
+const fight = new Fight(scene, jet, water.foamMap, landmarks, new Proxy({}, { get: (_, k) => play.events[k] }));
 terrain.update(jet.position, Infinity);
 landmarks.update(jet.position, Infinity);
 
 document.documentElement.classList.toggle('touch', touch);
-$('help').innerHTML = touch ? 'Drag to steer<br>Buttons do the tricks'
-  : `${ONLINE ? 'Click once to start<br>' : ''}W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake<br><br>Q / E: barrel roll<br>F: loop<br>G: turn back over the top<br>X: cobra<br>V: fly upside down (hold)<br>C: fly on your side (hold)${ONLINE ? '' : '<br><br>R: record video'}`; // ONLINE is set by build.mjs
+$('help').innerHTML = touch ? 'Drag to steer<br>Guns fire by themselves'
+  : `${ONLINE ? 'Click once to start<br>' : ''}W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake<br><br>J: guns (hold)<br>K: missile<br>P: pause, jets, music<br><br>Q / E: barrel roll<br>F: loop<br>G: turn back over the top<br>X: cobra<br>V: fly upside down (hold)<br>C: fly on your side (hold)${ONLINE ? '' : '<br><br>R: record video'}`; // ONLINE is set by build.mjs
 setTimeout(() => { $('help').style.opacity = 0; }, 15000);
 
 const offset = new THREE.Vector3(), look = new THREE.Vector3(), camPos = new THREE.Vector3();
@@ -85,20 +96,62 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-let respawnIn = 0;
+let respawnIn = 0, paused = false;
+function explode(hit) { // in the air: shot down or rammed
+  if (jet.crashed) return;
+  jet.crash();
+  lastHit = { point: jet.position.clone(), normal: new THREE.Vector3(0, 1, 0), ...hit };
+  broken();
+}
+let lastHit = null;
+function broken() {
+  replay.crashed(lastHit);
+  wreck.start(jet, lastHit, landmarks);
+  respawnIn = 1.6;
+  $('msg').textContent = play.on ? '' : 'Crashed';
+  $('msg').style.opacity = 1;
+}
+// Back into the air where the last flight ended.
+function again() {
+  if (paused) { paused = false; play.hud.hide(); sound.hush(false); return; }
+  if (!jet.crashed) return;
+  replay.clear();
+  wreck.active = wreck.group.visible = false; wreck.puffs.clear();
+  jet.respawn(jet.position.z);
+  terrain.update(jet.position, 9);
+  play.reset(); wingmen.reset(jet); wingmen.gone = false;
+  for (const w of wingmen.all) w.model.visible = true;
+  updateCamera(0, true);
+  $('msg').style.opacity = 0;
+}
+function pause() { if (jet.crashed) return; if (paused) return again(); paused = true; play.hud.panel('pause'); sound.hush(true); }
+play = new Play({ jet, wingmen, fight, sound, camera, landmarks, touch, dead: explode, again });
+sound.wantMusic = play.saved.music;
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !play.on) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') pause();
+  else if (e.code === 'KeyM') play.hud.music();
+  else if ((e.code === 'Enter' || e.code === 'Space') && play.over && jet.crashed && e.target.tagName !== 'BUTTON') again();
+  else if ((paused || play.over) && /^Digit[1-4]$/.test(e.code)) { if (play.choose(e.code[5] - 1)) play.hud.jets(); }
+});
+addEventListener('visibilitychange', () => { if (document.hidden && play.on && !paused) pause(); });
 const before = new THREE.Vector3();
 function step(dt) {
+  if (replay.on) return relive(dt);
   const wasCrashed = jet.crashed;
   const controls = input.read();
   before.copy(jet.position);
   jet.update(dt, controls);
   const hit = wasCrashed || jet.crashed ? null : landmarks.hit(before, jet);
   if (hit) { jet.position.copy(hit.position); jet.crash(); }
+  if (!jet.crashed) replay.record(dt);
   if (jet.crashed && !wasCrashed) {
-    wreck.start(jet, hit, landmarks);
-    respawnIn = 1.6;
-    $('msg').textContent = 'Crashed';
-    $('msg').style.opacity = 1;
+    if (play.on) play.how = hit ? (Math.abs(jet.position.z - bridgeZ(Math.round((FIRST - jet.position.z) / EVERY))) < 45 ? 'Hit the bridge' : { city: 'Hit a building', harbour: 'Hit the harbour', castle: 'Hit a building', arches: 'Hit the rocks', wind: 'Hit something' }[sceneOf(Math.floor((FIRST - jet.position.z) / EVERY))]) : heightAt(jet.position.x, jet.position.z) < 0 ? 'Hit the water' : 'Hit the ground';
+    lastHit = hit;
+    broken();
+  } else if (play.on && jet.crashed) {
+    // The run is over: the sum, with the crash again behind it.
+    if ((respawnIn -= dt) <= 0) { play.finish(); play.hud.panel('over'); for (const w of wingmen.all) w.model.visible = false; wingmen.trails.forEach(t => t.clear()); fight.reset(); if (!replay.start(camera)) respawnIn = 1e9; }
   } else if (jet.crashed && (respawnIn -= dt) <= 0) {
     jet.respawn(jet.position.z);
     terrain.update(jet.position, 9);
@@ -110,6 +163,11 @@ function step(dt) {
   landmarks.animate(dt, jet.position);
   wingmen.update(dt, jet);
   updateCamera(dt);
+  if (play.on) {
+    fight.update(dt, controls, camera);
+    if (fight.shake > 0.01 && !jet.crashed) { const s = fight.shake * fight.shake; camera.rotateX((Math.random() - 0.5) * 0.035 * s); camera.rotateY((Math.random() - 0.5) * 0.035 * s); }
+  }
+  weather.update(dt, jet, camera);
   water.update(dt, jet);
   clouds.update(dt, jet);
   wreck.update(dt, jet);
@@ -119,17 +177,26 @@ function step(dt) {
     spray: water.wake.strength, turn: Math.min(1, Math.abs(jet.roll) * 0.6 + Math.abs(jet.pitch) * 0.6 + jet.stunts.strain),
     crashed: jet.crashed, overWater: heightAt(jet.position.x, jet.position.z) < 0,
   });
+  if (play.on) { sound.setRain(weather.now.rain); sound.score(jet.crashed ? 0 : Math.min(1, 0.3 + fight.foes.length * 0.14 + play.combo * 0.04)); }
   $('spd').textContent = Math.round(jet.speed * 1.944);
   $('alt').textContent = Math.max(0, Math.round(jet.position.y * 3.281));
 }
 
+// While the crash is shown again, only the world around it moves.
+function relive(dt) {
+  const slow = replay.step(dt);
+  terrain.update(replay.at); landmarks.update(replay.at); landmarks.animate(slow, replay.at);
+  weather.update(slow, jet, camera); water.update(slow, jet); clouds.update(slow, { ...jet, position: replay.at, crashed: true }); lighting.update(jet);
+}
 updateCamera(0, true);
 // Prepare the crash materials now, so the first crash does not stutter.
-wreck.group.visible = wreck.puffs.points.visible = true;
+wreck.group.visible = wreck.puffs.points.visible = weather.rain.visible = weather.bolt.visible = true;
+fight.warm(true);
 renderer.setRenderTarget(frame);
 renderer.compile(scene, camera);
 renderer.setRenderTarget(null);
-wreck.group.visible = wreck.puffs.points.visible = false;
+wreck.group.visible = wreck.puffs.points.visible = weather.rain.visible = weather.bolt.visible = false;
+fight.warm(false);
 landmarks.ready();
 // The scene in linear light: sun test map, mirrored view, the scene itself, then the air in front.
 function expose() {
@@ -168,6 +235,7 @@ function place(a, b, t) {
 function filmFrame() {
   const before = pose();
   step(1 / FPS);
+  if (play.on && !replay.on) { play.update(1 / FPS, 1 / FPS); play.hud.update(1 / FPS, camera); }
   const after = pose(), turn = jet.model.rotation.clone(), cut = before.eye.distanceTo(after.eye) > 40;
   for (let i = 0; i < SUBFRAMES; i++) {
     place(cut ? after : before, after, 0.5 + (i + 0.5) / SUBFRAMES / 2);
@@ -237,7 +305,7 @@ renderer.setAnimationLoop(now => {
     last = now;
     if (recorder.resized) toggleRecording();
     else if (!recorder.busy) {
-      filmFrame();
+      if (!paused) filmFrame();
       recorder.add();
       note(`Recording ${(recorder.frames / FPS).toFixed(1)} s, R to stop`);
     }
@@ -245,7 +313,12 @@ renderer.setAnimationLoop(now => {
   }
   const late = now - last, dt = Math.min(0.05, Math.max(0, late / 1000));
   last = now;
-  step(dt);
+  if (!paused) {
+    const pace = play.on && play.slow > 0 ? 0.35 : 1; // a moment of slow motion after a dodge or a big kill
+    step(dt * pace);
+    if (play.on && !replay.on) { play.update(dt * pace, dt); play.hud.update(dt, camera); }
+    film.develop.uniforms.hurt.value = play.on && !jet.crashed ? Math.max(play.hud.hurt, fight.shield < jet.tune.shield * 0.3 ? 0.35 : 0) : 0;
+  }
   if (showPerf) watchScene();
   draw();
   if (showPerf) showList(late);
@@ -265,4 +338,4 @@ function watchScene() {
 const shadows = renderer.shadowMap.render;
 renderer.shadowMap.render = (...a) => timed('Sun shadows', () => shadows.apply(renderer.shadowMap, a));
 
-window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, wreck, landmarks, wingmen, recorder, step, draw, filmFrame }; // for the console and tests
+window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, wreck, landmarks, wingmen, weather, fight, play, replay, again, pause, JETS, recorder, step, draw, filmFrame }; // for the console and tests

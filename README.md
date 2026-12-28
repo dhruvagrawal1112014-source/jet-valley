@@ -13,3 +13,17 @@ A three.js game: fly a jet through an endless valley.
 ## Scenes and solid things
 
 A bridge stands every 2.6 km with a scene after each one: city, harbour, castle, wind farm with balloons, or rock arches, in random order (the first is always the city). Bridges, buildings, ships, cranes, turbines, balloons and rock are solid: touch one and the jet crashes. Trees, cars, lamp posts and wingmen are not. The order is in `src/layout.js`, the scenes in `src/scenes.js`, and the bridges, towns, roads and hit test in `src/landmarks.js`.
+
+## The game
+
+- **J** fires the guns (hold it), **K** fires a missile. Keep an enemy near the middle of the screen for half a second to lock on. On touch screens the guns fire by themselves when lined up, and there is a Missile button.
+- Enemies come in waves, with an airship every fourth wave. A roll, a loop or any other trick at the last moment throws a missile off. A loop, the turn back, the cobra or hard braking makes an enemy behind you fly past.
+- The shield refills after five seconds without a hit, and missiles come back one by one.
+- Tricks, close calls, low flying, bridges and enemies give points. Each one raises the combo, which multiplies all points until it runs out.
+- Missions follow one another. Each pays extra points and refills shield and missiles.
+- The sky moves from sunset through dusk, night, a storm and sunrise to morning, about a minute each.
+- After a crash the panel shows the score with a slow-motion replay behind it. **Enter** flies again.
+- Points add up over all flights and unlock three more jets. **1** to **4** choose one, after a crash or when paused.
+- **P** pauses, **M** turns the music on and off. The best score, total and jet are kept in the browser.
+
+Code: `play.js` (rules, points, waves), `fight.js` (enemies, guns, missiles), `foes.js` (their models), `missions.js`, `weather.js`, `hangar.js` (the jets), `replay.js`, `hud.js`.

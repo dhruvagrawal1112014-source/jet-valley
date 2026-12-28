@@ -79,6 +79,9 @@ export class Sound {
       wobble(side < 0 ? 6.1 : 7.7, 0.14, part.gain);
     }
     chain(play(this.brown, 2.3), filter('bandpass', 520, 0.6), gain(0.9), this.spray);
+    this.rainGain = gain(0); chain(play(this.white, 0.9), filter('highpass', 2100), filter('lowpass', 7800), this.rainGain, this.out);
+    this.band = gain(this.wantMusic ? 0.5 : 0); this.band.connect(this.out);
+    this.bassFilter = filter('lowpass', 520, 2); this.bassFilter.connect(this.band);
   }
 
   // A stretch of noise whose end runs smoothly into its start.
@@ -117,6 +120,64 @@ export class Sound {
     to(this.windGain.gain, crashed ? 0.02 : mix(0.16, 0.42, s) + turn * 0.16, crashed ? 0.1 : 0.25);
     to(this.spray.gain, crashed ? 0 : spray * spray * 0.75, 0.09);
   }
+
+  // ---- Short sounds of the game. Each is a few nodes that end by themselves.
+  burst({ noise = 'white', rate = 1, type = 'bandpass', from = 800, to = from, q = 0.8, level = 0.5, attack = 0.004, decay = 0.2, wait = 0 }) {
+    if (!this.ctx) return;
+    const { ctx, gain } = this, at = ctx.currentTime + 0.005 + wait, s = ctx.createBufferSource(), f = this.filter(type, from, q), g = gain(0);
+    s.buffer = this[noise]; s.playbackRate.value = rate; s.loop = true;
+    f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + attack + decay);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(level, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+    this.chain(s, f, g, this.out); s.start(at, Math.random() * 3); s.stop(at + attack + decay + 0.05);
+  }
+  tone({ type = 'sine', from = 440, to = from, level = 0.15, attack = 0.005, decay = 0.2, wait = 0, into = this.out, when }) {
+    if (!this.ctx) return;
+    const { ctx } = this, at = when ?? ctx.currentTime + 0.005 + wait, o = ctx.createOscillator(), g = this.gain(0);
+    o.type = type; o.frequency.setValueAtTime(from, at); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, at + attack + decay);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(level, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+    this.chain(o, g, into); o.start(at); o.stop(at + attack + decay + 0.05);
+  }
+  gun() { this.burst({ from: 1500, to: 380, level: 0.5, decay: 0.06 }); this.tone({ type: 'square', from: 170, to: 60, level: 0.12, decay: 0.05 }); }
+  foeGun(d) { const k = Math.max(0, 1 - d / 700); if (k > 0.05) this.burst({ from: 900, to: 260, level: 0.32 * k, decay: 0.07 }); }
+  launch() { this.burst({ from: 500, to: 2600, q: 0.5, level: 0.9, attack: 0.03, decay: 0.9 }); this.burst({ noise: 'brown', rate: 1.6, type: 'lowpass', from: 900, to: 200, level: 1.6, decay: 0.7 }); }
+  empty() { this.tone({ type: 'square', from: 190, level: 0.05, decay: 0.07 }); }
+  locked() { this.tone({ type: 'triangle', from: 1320, level: 0.11, decay: 0.07 }); this.tone({ type: 'triangle', from: 1760, level: 0.11, decay: 0.12, wait: 0.08 }); }
+  struck() { this.burst({ from: 2200, to: 500, q: 2.5, level: 0.8, decay: 0.12 }); this.tone({ from: 120, to: 50, level: 0.5, decay: 0.15 }); }
+  alarm() { for (let i = 0; i < 2; i++) this.tone({ type: 'sawtooth', from: 520, to: 740, level: 0.055, attack: 0.02, decay: 0.2, wait: i * 0.24 }); }
+  boom(d, size = 1) {
+    const k = Math.max(0.08, 1 - d / 1600) * Math.min(1.6, size), wait = Math.min(1.2, d / 900);
+    this.burst({ noise: 'brown', rate: 1.3, type: 'lowpass', from: 2600, to: 110, level: 3.6 * k, decay: 1.3, wait }); this.burst({ from: 900, to: 300, q: 0.4, level: 0.8 * k, decay: 0.5, wait });
+    this.tone({ from: 110, to: 34, level: 0.9 * k, decay: 0.7, wait });
+  }
+  thunder(wait) { if (!this.ctx) return; for (const [w, l, d] of [[0, 2.2, 0.5], [0.22, 2.6, 1.8], [0.9, 1.5, 3]]) this.burst({ noise: 'brown', rate: 0.8, type: 'lowpass', from: 1100, to: 90, level: l, attack: 0.03, decay: d, wait: wait + w }); }
+  // Higher with every step of the combo, along a scale so it always sounds right.
+  good(step) { const f = 392 * 2 ** ([0, 2, 4, 7, 9][step % 5] / 12 + Math.floor(Math.min(step, 14) / 5)); this.tone({ type: 'triangle', from: f, level: 0.13, decay: 0.16 }); this.tone({ from: f * 2, level: 0.05, decay: 0.25, wait: 0.04 }); }
+  fanfare() { [0, 4, 7, 12].forEach((n, i) => this.tone({ type: 'triangle', from: 523 * 2 ** (n / 12), level: 0.14, decay: i === 3 ? 0.6 : 0.16, wait: i * 0.09 })); }
+  sad() { this.tone({ type: 'triangle', from: 330, to: 247, level: 0.1, decay: 0.4 }); }
+  // A missile is coming: beeps, faster the nearer it is. d = 0: none.
+  warning(d) { if (!d || !this.ctx) return; const now = this.ctx.currentTime; if (now < (this.nextBeep ?? 0)) return; this.nextBeep = now + Math.min(0.4, 0.07 + d / 1500); this.tone({ type: 'square', from: 980, level: 0.06, decay: 0.05 }); }
+  hush(on) { if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : LEVEL, this.ctx.currentTime, 0.08); }
+  setRain(k) { if (this.ctx) this.rainGain.gain.setTargetAtTime(k * 0.2, this.ctx.currentTime, 0.4); }
+
+  // ---- Music: a driving minor-key sequence built bar by bar. More parts join as the fight heats up.
+  music(on) { this.wantMusic = on; if (this.ctx) this.band.gain.setTargetAtTime(on ? 0.5 : 0, this.ctx.currentTime, 0.2); }
+  score(heat) {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.wantMusic) return;
+    const beat = 60 / 118 / 4, now = this.ctx.currentTime;
+    if (!this.nextNote || this.nextNote < now - 0.3) this.nextNote = now + 0.1;
+    while (this.nextNote < now + 0.25) { this.note(this.count = ((this.count ?? -1) + 1) % 256, this.nextNote, beat, heat); this.nextNote += beat; }
+  }
+  note(i, when, beat, heat) {
+    const s = i % 16, bar = Math.floor(i / 16) % 8, root = [0, 0, -4, -4, 3, 3, -2, -2][bar], into = this.band, hz = n => 55 * 2 ** ((n + root) / 12), minor = bar > 1; // Am, F, C, G
+    const chord = minor ? [0, 4, 7] : [0, 3, 7];
+    if (s % 2 === 0) this.tone({ type: 'sawtooth', from: hz(s % 8 === 6 ? 12 : 0), level: 0.16, decay: beat * 1.5, into: this.bassFilter, when });
+    if (s === 0) for (const n of chord) this.tone({ type: 'triangle', from: hz(24 + n), level: 0.035, attack: beat * 3, decay: beat * 13, into, when });
+    if (heat > 0.25 && s % 4 === 0) this.tone({ from: 135, to: 42, level: 0.62, decay: 0.16, into, when });
+    if (heat > 0.25 && s % 8 === 4) this.hiss(when, 1700, 0.24, 0.13);
+    if (heat > 0.45 && s % 2 === 1) this.hiss(when, 8200, 0.06, 0.03);
+    if (heat > 0.6) { const n = [0, 1, 2, 1, 2, 0, 1, 2][(s + bar) % 8]; this.tone({ type: 'square', from: hz(36 + chord[n] + (s % 8 === 7 ? 12 : 0)), level: 0.028, decay: beat * 0.9, into, when }); }
+  }
+  hiss(when, f, level, decay) { const s = this.ctx.createBufferSource(), g = this.gain(0); s.buffer = this.white; g.gain.setValueAtTime(level, when); g.gain.exponentialRampToValueAtTime(0.0001, when + decay); this.chain(s, this.filter('highpass', f), g, this.band); s.start(when, Math.random() * 3); s.stop(when + decay + 0.02); }
 
   // One burst: a thump that drops in pitch, a tearing blast, then rubble or falling water.
   crash(water) {

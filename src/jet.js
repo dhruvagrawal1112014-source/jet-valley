@@ -1,6 +1,7 @@
 // Jet model (nose points to -Z) and arcade flight.
 import * as THREE from 'three';
 import { Stunts } from './stunts.js';
+import { JETS } from './hangar.js';
 import { heightAt, riverX } from './terrain.js';
 import { fuselageSkin, panelSkin, intakeSkin, nozzleSkin, missileSkin, canopyGlass } from './jet-material.js';
 
@@ -55,7 +56,9 @@ function buildModel() {
   const profile = [[0, -8.5], [0.3, -7.4], [0.65, -5.5], [0.95, -3], [1.05, 0], [0.98, 3], [0.62, 5.4], [0.2, 6.6]];
   const fuselage = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 20).rotateX(Math.PI / 2);
   const skin = fuselageSkin(fuselage);
-  add(fuselage, skin).scale.set(1.15, 0.85, 1);
+  // `part` tells hangar.js what it may reshape and repaint.
+  const part = (m, name) => { m.userData.part = name; return m; };
+  part(add(fuselage, skin), 'body').scale.set(1.15, 0.85, 1);
   // Two engines side by side, in the same painted skin.
   const engine = new THREE.LatheGeometry([[0.72, -1.8], [0.88, 0], [0.95, 3], [0.93, 5.6], [0.82, 6.6]].map(([r, z]) => new THREE.Vector2(r, z)), 20).rotateX(Math.PI / 2);
   for (let i = 0, p = engine.attributes.position, uv = engine.attributes.uv; i < p.count; i++) uv.setY(i, (p.getZ(i) + 8.5) / 15.1);
@@ -71,18 +74,18 @@ function buildModel() {
   const nozzle = new THREE.CylinderGeometry(0.74, 0.86, 1, 24, 1, true).rotateX(Math.PI / 2), pylon = new THREE.BoxGeometry(0.1, 0.45, 1.5);
   const missile = missileGeometry(), missileMat = missileSkin();
   [-1, 1].forEach((s, i) => {
-    add(wings[i], wingMat, 0, -0.1, 0);
-    add(tails[i], tailMat);
+    part(add(wings[i], wingMat, 0, -0.1, 0), 'wing');
+    part(add(tails[i], tailMat), 'tail');
     add(engine, skin, s * SIDE, -0.1, 0).userData.engine = true;
-    add(intake, intakeMat, s * SIDE, -0.2, -1.3);
+    part(add(intake, intakeMat, s * SIDE, -0.2, -1.3), 'body');
     add(nozzle, nozzleMat, s * SIDE, -0.1, 6.95);
     // Missiles: one on the wingtip rail, two under the wing.
     for (const [x, y, z, size] of [[6.98, -0.03, 2.9, 0.8], [3.4, -0.62, 1.9, 1], [4.9, -0.55, 2.9, 0.9]]) {
-      add(missile, missileMat, s * x, y, z).scale.setScalar(size);
-      if (x < 6) add(pylon, intakeMat, s * x, -0.28, z);
+      part(add(missile, missileMat, s * x, y, z), 'missile').scale.setScalar(size);
+      if (x < 6) part(add(pylon, intakeMat, s * x, -0.28, z), 'pylon');
     }
     // Tail fin: a panel stood upright and canted outward.
-    add(fins[i], finMat, s * 1.5, 0.55, 0).rotation.z = Math.PI / 2 - s * 0.3;
+    part(add(fins[i], finMat, s * 1.5, 0.55, 0), 'fin').rotation.z = Math.PI / 2 - s * 0.3;
   });
   const flame = exhaust();
   flame.position.z = 7;
@@ -96,6 +99,7 @@ const STALL = 58, RIGHT = new THREE.Vector3(1, 0, 0);
 export class Jet {
   constructor(scene) {
     this.stunts = new Stunts();
+    this.tune = JETS[0]; // the chosen jet's strengths
     this.model = buildModel();
     this.model.rotation.order = 'YXZ';
     this.velocity = new THREE.Vector3();
@@ -123,11 +127,11 @@ export class Jet {
     const s = this.stunts, swing = s.swing;
     s.update(dt, input, this, CEILING);
     if (s.guided) input = { ...input, x: 0, y: 0 };
-    const target = s.move === 'cobra' && s.t < 1.1 ? STALL : input.boost ? BOOST : input.brake ? BRAKE : CRUISE;
+    const target = s.move === 'cobra' && s.t < 1.1 ? STALL : input.boost ? BOOST * this.tune.boost : input.brake ? BRAKE : CRUISE;
     this.speed += (target - this.speed) * ease(target === STALL ? 2.4 : 1.2);
     this.roll += (-input.x * 1.15 - this.roll) * ease(3.5);
     this.pitch += (input.y * 0.75 - this.pitch) * ease(2.2);
-    this.yaw += this.roll * 0.75 * dt; // banking turns the jet
+    this.yaw += this.roll * 0.75 * this.tune.turn * dt; // banking turns the jet
     this.model.rotation.set(this.pitch, this.yaw, this.roll);
     this.velocity.set(0, 0, -this.speed).applyEuler(this.model.rotation);
     if (s.active) this.perform(s, swing);

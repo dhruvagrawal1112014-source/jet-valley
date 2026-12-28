@@ -100,8 +100,8 @@ export class Film {
         result = vec4(c / 16. * share, 1.);
       }`, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
 
-    this.develop = pass({ image: null, bloomMap: null, frame: 0 }, `
-      uniform sampler2D image, bloomMap; uniform float frame;
+    this.develop = pass({ image: null, bloomMap: null, frame: 0, gain: 1, hurt: 0 }, `
+      uniform sampler2D image, bloomMap; uniform float frame, gain, hurt;
       float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       // Filmic curve: gentle toe, long shoulder that only reaches white at a level of 60.
       float curve(float x) {
@@ -119,13 +119,14 @@ export class Film {
         vec3 split = vec3(curve(max(c.r, 1e-5)), curve(max(c.g, 1e-5)), curve(max(c.b, 1e-5)));
         return mix(ratio * out1, min(split, 1.), .6);
       }
-      vec3 light(vec2 uv) { return textureLod(image, uv, 0.).rgb * ${EXPOSURE} + textureLod(bloomMap, uv, 0.).rgb * .34; }
+      vec3 light(vec2 uv) { return textureLod(image, uv, 0.).rgb * ${EXPOSURE} * gain + textureLod(bloomMap, uv, 0.).rgb * .34; }
       void main() {
         vec2 size = vec2(textureSize(image, 0)), q = vUv - .5; float r = dot(q, q) * 2.; // 0 centre, 1 corner
         // Lens fringing: red and blue focus at slightly different sizes, only towards the edges.
         vec2 fringe = q * r * r * .0042;
         vec3 c = vec3(light(vUv - fringe).r, light(vUv).g, light(vUv + fringe).b);
         c *= 1. - .30 * r * r - .06 * r;
+        c = mix(c, vec3(.75, .03, .01) * (.3 + dot(c, vec3(.3))), hurt * smoothstep(.15, 1., r) * .75);
         c = filmic(c);
         // Blue shadows, warm highlights, neutral in between.
         float y = dot(c, vec3(.2126, .7152, .0722));

@@ -25,7 +25,7 @@ vec4 rayTo(vec2 uv) {
 // Fog above a point thins exponentially, so its depth along a straight ray has an exact form.
 float fogDepth(float y0, float dy, float d) {
   float k = dy / FOG_H * d;
-  return FOG * exp(-max(y0, 0.) / FOG_H) * d * (abs(k) < 1e-3 ? 1. : (1. - exp(-k)) / k);
+  return mood.x * FOG * exp(-max(y0, 0.) / FOG_H) * d * (abs(k) < 1e-3 ? 1. : (1. - exp(-k)) / k);
 }
 vec3 through(float y0, float dy, float d) { return exp(-(fogDepth(y0, dy, d) + (HAZE + RAYLEIGH) * d)); }
 float hg(float mu, float g) { return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * mu, 1.5)); }
@@ -38,7 +38,7 @@ vec3 march(vec3 from, vec3 dir, float d, int steps, float jitter) {
   vec3 sum = vec3(0.); float dt = d / float(steps);
   for (int i = 0; i < steps; i++) {
     float t = (float(i) + jitter) * dt; vec3 p = from + dir * t;
-    float mie = FOG * exp(-max(p.y, 0.) / FOG_H) + HAZE, lit = sunlit(p);
+    float mie = mood.x * FOG * exp(-max(p.y, 0.) / FOG_H) + HAZE, lit = sunlit(p);
     sum += through(from.y, dir.y, t) * (RAYLEIGH * (sunR * lit + sky) + mie * (sunM * lit + sky)) * dt;
   }
   return sum;

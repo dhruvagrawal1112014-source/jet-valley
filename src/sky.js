@@ -1,5 +1,6 @@
 // Sky colour from Rayleigh and Mie scattering, integrated through a spherical atmosphere.
 // The sun does not move, so it is solved once at start-up into a small lookup texture.
+// weather.js recolours it: SKY_TINT multiplies the sky, MOOD is fog, stars, cloud cover, lightning.
 import * as THREE from 'three';
 
 const ELEVATION = 7.5 * Math.PI / 180, AZIMUTH = 4 * Math.PI / 180; // azimuth measured from straight down the valley (-z)
@@ -70,13 +71,16 @@ const skyMap = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.HalfFlo
 skyMap.magFilter = skyMap.minFilter = THREE.LinearFilter;
 skyMap.needsUpdate = true;
 
-export const skyUniforms = () => ({ skyMap: { value: skyMap }, sunDir: { value: SUN_DIR }, sunLight: { value: SUN_LIGHT }, skyLight: { value: SKY_LIGHT } });
+export const SKY_TINT = new THREE.Vector3(1, 1, 1), MOOD = new THREE.Vector4(1, 0, 0, 0);
+export const skyUniforms = () => ({ skyTint: { value: SKY_TINT }, mood: { value: MOOD }, skyMap: { value: skyMap }, sunDir: { value: SUN_DIR }, sunLight: { value: SUN_LIGHT }, skyLight: { value: SKY_LIGHT } });
 export const SKY_GLSL = /* glsl */`
-uniform sampler2D skyMap; uniform vec3 sunDir, sunLight, skyLight;
+uniform sampler2D skyMap; uniform vec3 skyTint; uniform vec4 mood; uniform vec3 sunDir, sunLight, skyLight;
 vec3 skyColor(vec3 d) {
   float el = asin(clamp(d.y, 0., 1.)) / 1.5707963;
   float az = acos(clamp(dot(normalize(d.xz + 1e-6), normalize(sunDir.xz)), -1., 1.)) / 3.1415927;
-  return textureLod(skyMap, sqrt(vec2(az, el)), 0.).rgb;
+  vec3 c = textureLod(skyMap, sqrt(vec2(az, el)), 0.).rgb * skyTint;
+  c = mix(c, skyLight * (.2 + .16 * smoothstep(.0, .5, d.y)), mood.z);
+  return c + vec3(.62, .72, .86) * mood.w * 1.6;
 }`;
 
 export function skyDome() {
@@ -88,7 +92,13 @@ export function skyDome() {
       void main() {
         vec3 d = normalize(vDir), c = skyColor(d);
         float a = acos(clamp(dot(d, sunDir), -1., 1.));
-        c += sunLight * disc * (9. * smoothstep(.0085, .0065, a) + .5 * exp(-a * 60.));
+        c += (1. - mood.z) * sunLight * disc * (9. * smoothstep(.0085, .0065, a) + .5 * exp(-a * 60.));
+        if (mood.y > .01 && d.y > 0.) { // stars, and a band where they crowd together
+          vec3 q = d * 210., cell = floor(q), o = fract(q) - .5; vec3 r = fract(sin(vec3(dot(cell, vec3(12.9, 78.2, 37.7)), dot(cell, vec3(39.3, 11.1, 83.1)), dot(cell, vec3(73.1, 52.2, 9.7)))) * 43758.5);
+          float band = exp(-pow(dot(d, normalize(vec3(.75, .35, .55))) * 4., 2.));
+          float s = smoothstep(.30, .02, length(o - (r - .5) * .6)) * step(.972 - .035 * band, r.x) * pow(r.y, 3.);
+          c += (s * mix(vec3(1., .8, .6), vec3(.65, .8, 1.), r.z) * 5. + band * vec3(.010, .013, .024)) * mood.y * smoothstep(.02, .25, d.y) * disc;
+        }
         gl_FragColor = vec4(c, 1.);
       }`,
   }));

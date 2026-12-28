@@ -243,9 +243,9 @@ export class Wreck {
   update(dt, jet) {
     if (!this.active) return;
     for (const { body } of this.bodies) body.remember();
+    const all = this.bodies, tick = this.slow ? TICK / 4 : TICK; // slow motion needs finer steps
     this.owed = Math.min(this.owed + dt, 0.05);
-    const all = this.bodies;
-    for (; this.owed >= TICK - 1e-9; this.owed -= TICK) { this.time += TICK; for (const { body } of all) this.tick(body, TICK); }
+    for (; this.owed >= tick - 1e-9; this.owed -= tick) { this.time += tick; for (const { body } of all) this.tick(body, tick); }
 
     // Fire and smoke from the heavy pieces until they burn out or go under.
     this.fire -= dt;
@@ -273,7 +273,7 @@ export class Wreck {
 }
 
 // Soft sprites for fire, smoke, dirt and splashes.
-class Puffs {
+export class Puffs {
   constructor(scene, foamMap) {
     this.p = new Float32Array(PUFFS * 3); this.look = new Float32Array(PUFFS * 4); this.tint = new Float32Array(PUFFS * 3); // look: size, cover, turn, heat
     this.v = new Float32Array(PUFFS * 3); this.age = new Float32Array(PUFFS).fill(1); this.life = new Float32Array(PUFFS).fill(1);
