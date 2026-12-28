@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { heightAt, riverX } from './terrain.js';
 import { fuselageSkin, panelSkin, intakeSkin, nozzleSkin, canopyGlass } from './jet-material.js';
 
-const CRUISE = 130, BOOST = 230, BRAKE = 75, CEILING = 900; // m/s, m
+export const CRUISE = 130, BOOST = 230, BRAKE = 75, CEILING = 900; // m/s, m
 
 // Flat panel from [x, z] points, given a little thickness.
 function panel(points, thick) {

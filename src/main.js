@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Terrain, heightAt } from './terrain.js';
-import { Jet } from './jet.js';
+import { Jet, BOOST, BRAKE } from './jet.js';
 import { Input } from './input.js';
 import { Lighting } from './lighting.js';
 import { skyDome } from './sky.js';
@@ -10,6 +10,7 @@ import { Atmosphere, sceneTarget } from './atmosphere.js';
 import { Water } from './water.js';
 import { Film } from './film.js';
 import { Recorder, FPS } from './record.js';
+import { Sound } from './sound.js';
 import { Pace } from './pace.js';
 import { perf, timed, switchTo } from './perf.js';
 
@@ -37,6 +38,7 @@ const terrain = new Terrain(scene, touch ? 4 : 8);
 const water = new Water(scene, terrain.bed, touch ? 0.35 : 0.5, atmosphere, dome);
 const jet = new Jet(scene);
 const film = new Film(jet.model);
+const sound = new Sound();
 const input = new Input(renderer.domElement, $('boost'));
 terrain.update(jet.position, Infinity);
 
@@ -71,7 +73,8 @@ resize();
 let respawnIn = 0;
 function step(dt) {
   const wasCrashed = jet.crashed;
-  jet.update(dt, input.read());
+  const controls = input.read();
+  jet.update(dt, controls);
   if (jet.crashed && !wasCrashed) {
     respawnIn = 1.6;
     $('msg').textContent = 'Crashed';
@@ -87,6 +90,11 @@ function step(dt) {
   water.update(dt, jet);
   clouds.update(dt, jet);
   lighting.update(jet);
+  sound.update({
+    speed: (jet.speed - BRAKE) / (BOOST - BRAKE), throttle: controls.boost ? 1 : controls.brake ? 0.1 : 0.5,
+    spray: water.wake.strength, turn: Math.min(1, Math.abs(jet.roll) * 0.6 + Math.abs(jet.pitch) * 0.6),
+    crashed: jet.crashed, overWater: heightAt(jet.position.x, jet.position.z) < 0,
+  });
   $('spd').textContent = Math.round(jet.speed * 3.6);
   $('alt').textContent = Math.max(0, Math.round(jet.position.y));
 }
@@ -218,4 +226,4 @@ function watchScene() {
 const shadows = renderer.shadowMap.render;
 renderer.shadowMap.render = (...a) => timed('Sun shadows', () => shadows.apply(renderer.shadowMap, a));
 
-window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, recorder, step, draw, filmFrame }; // for the console and tests
+window.game = { perf, watchScene, scene, camera, renderer, jet, terrain, input, lighting, water, clouds, sunMask, film, sound, recorder, step, draw, filmFrame }; // for the console and tests
