@@ -43,7 +43,8 @@ const input = new Input(renderer.domElement, $('boost'));
 terrain.update(jet.position, Infinity);
 
 document.documentElement.classList.toggle('touch', touch);
-$('help').innerHTML = touch ? 'Drag to steer' : 'W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake<br>R: record video';
+$('help').innerHTML = touch ? 'Drag to steer'
+  : `${ONLINE ? 'Click once to start<br>' : ''}W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake${ONLINE ? '' : '<br>R: record video'}`; // ONLINE is set by build.mjs
 setTimeout(() => { $('help').style.opacity = 0; }, 9000);
 
 const offset = new THREE.Vector3(), look = new THREE.Vector3(), camPos = new THREE.Vector3();
@@ -168,7 +169,7 @@ async function toggleRecording() {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   note('Video saved to your downloads', 5);
 }
-addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !touch) toggleRecording(); });
+if (!ONLINE) addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !touch) toggleRecording(); });
 
 // Frame time list, shown with #perf at the end of the address.
 const showPerf = location.hash === '#perf';

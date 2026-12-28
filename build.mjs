@@ -1,9 +1,16 @@
-// Bundles src/ and three.js into one self-contained dist/index.html.
+// Bundles src/ and three.js into self-contained pages: dist/index.html to download and play,
+// dist/online/index.html to publish as a web page, where saving a recorded video is not possible.
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-const out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false });
-const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const html = readFileSync('src/index.html', 'utf8').replace('<!--BUNDLE-->', () => `<script>${js}</script>`);
-mkdirSync('dist', { recursive: true });
-writeFileSync('dist/index.html', html);
-console.log(`dist/index.html ${(html.length / 1024).toFixed(0)} KB`);
+const source = readFileSync('src/index.html', 'utf8');
+const about = '<meta name="claude:search" content="A 3D flying game. Steer a fighter jet through an endless river valley at sunset, skim the water, fly through clouds and avoid the mountains. Works with a keyboard or by dragging on a touch screen. A flight simulator style arcade game with realistic light, sea and sky.">';
+for (const online of [false, true]) {
+  const out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false, define: { ONLINE: String(online) } });
+  const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  let html = source.replace('<!--BUNDLE-->', () => `<script>${js}</script>`);
+  if (online) html = html.replace(',viewport-fit=cover', '').replace('</title>', `</title>\n${about}`);
+  const folder = online ? 'dist/online' : 'dist';
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${folder}/index.html`, html);
+  console.log(`${folder}/index.html ${(html.length / 1024).toFixed(0)} KB`);
+}
