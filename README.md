@@ -6,6 +6,7 @@ A three.js game: fly a jet through an endless valley.
 - Build: `npm install`, then `npm run build`. The source is in `src/`.
 - `dist/online/index.html` is a copy for publishing as a web page. It leaves out video recording, which such pages cannot save.
 - Controls: W/S climb and dive, A/D turn, Shift boost, Space brake, R record a video. On touch screens, drag to steer.
+- Tricks: Q/E barrel roll (hold to keep rolling), F loop, G turn back over the top, X cobra, V upside down (hold), C on its side (hold). Touch screens have a button for each. Rolls also work inside a loop. The code is in `src/stunts.js`.
 - Frame time of each effect: add `#perf` to the end of the address.
 - The display font is Barlow Condensed (SIL Open Font License 1.1, The Barlow Project Authors).
 

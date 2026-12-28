@@ -46,7 +46,7 @@ export class Wingmen {
     if (w.tuck > 0) target.set(w.slot.x * 0.08, 1.5 + w.i * 2, -34 - w.i * 24);
     target.x += Math.sin(t * 0.55 + w.i * 2.1) * 1.3; target.y += Math.sin(t * 0.8 + w.i * 1.3) * 0.8; target.z += Math.sin(t * 0.37 + w.i) * 2.2;
     w.offset.lerp(target, dt ? ease(2.1) : 1);
-    const p = w.model.position.copy(w.offset).applyAxisAngle(THREE.Object3D.DEFAULT_UP, jet.yaw).add(jet.position);
+    const p = (jet.stunts.guided ? w.model.position.copy(w.offset).applyQuaternion(jet.stunts.frame) : w.model.position.copy(w.offset)).applyAxisAngle(THREE.Object3D.DEFAULT_UP, jet.yaw).add(jet.position);
     // Look ahead and stay well above the land.
     let floor = 0;
     for (const d of [0, 60, 130]) floor = Math.max(floor, heightAt(p.x - Math.sin(jet.yaw) * d, p.z - Math.cos(jet.yaw) * d));
@@ -54,6 +54,7 @@ export class Wingmen {
     p.y = Math.max(p.y + w.lift, heightAt(p.x, p.z) + 5, 5);
     w.roll += (jet.roll * 1.05 + (target.x - w.offset.x) * -0.05 - w.roll) * (dt ? ease(2.6) : 1);
     w.model.rotation.set(jet.pitch * 0.9 + Math.sin(t * 0.9 + w.i * 3) * 0.012, jet.yaw, w.roll);
+    if (jet.stunts.guided || jet.stunts.turn) w.model.quaternion.multiply(jet.stunts.body); // they fly the figure too
     if (dt) w.velocity.subVectors(p, before).divideScalar(dt);
   }
 
@@ -74,7 +75,7 @@ export class Wingmen {
       w.now = this.pose(w);
       w.flame.scale.set(1, 1, 0.55 + 0.12 * Math.sin(this.time * 47 + w.i * 2) + (jet.speed - 130) * 0.006);
     }
-    const pull = Math.min(1, Math.max(0, Math.abs(jet.roll) * 1.15 + Math.abs(jet.pitch) * 0.5 - 0.42));
+    const pull = Math.min(1, Math.max(0, Math.abs(jet.roll) * 1.15 + Math.abs(jet.pitch) * 0.5 - 0.42 + jet.stunts.strain));
     for (const t of this.trails) t.update(dt, jet.crashed && t.who === jet ? 0 : pull);
   }
 

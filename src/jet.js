@@ -1,5 +1,6 @@
 // Jet model (nose points to -Z) and arcade flight.
 import * as THREE from 'three';
+import { Stunts } from './stunts.js';
 import { heightAt, riverX } from './terrain.js';
 import { fuselageSkin, panelSkin, intakeSkin, nozzleSkin, missileSkin, canopyGlass } from './jet-material.js';
 
@@ -90,8 +91,11 @@ function buildModel() {
   return g;
 }
 
+const STALL = 58, RIGHT = new THREE.Vector3(1, 0, 0);
+
 export class Jet {
   constructor(scene) {
+    this.stunts = new Stunts();
     this.model = buildModel();
     this.model.rotation.order = 'YXZ';
     this.velocity = new THREE.Vector3();
@@ -105,6 +109,8 @@ export class Jet {
     // Aim along the river.
     this.yaw = Math.atan2(riverX(z) - riverX(z - 200), 200);
     this.pitch = this.roll = 0;
+    this.stunts.reset();
+    this.over = 0;
     this.speed = CRUISE;
     this.crashed = false;
     this.model.visible = true;
@@ -114,20 +120,34 @@ export class Jet {
   update(dt, input) {
     if (this.crashed) return;
     const ease = k => 1 - Math.exp(-k * dt);
-    const target = input.boost ? BOOST : input.brake ? BRAKE : CRUISE;
-    this.speed += (target - this.speed) * ease(1.2);
+    const s = this.stunts, swing = s.swing;
+    s.update(dt, input, this, CEILING);
+    if (s.guided) input = { ...input, x: 0, y: 0 };
+    const target = s.move === 'cobra' && s.t < 1.1 ? STALL : input.boost ? BOOST : input.brake ? BRAKE : CRUISE;
+    this.speed += (target - this.speed) * ease(target === STALL ? 2.4 : 1.2);
     this.roll += (-input.x * 1.15 - this.roll) * ease(3.5);
     this.pitch += (input.y * 0.75 - this.pitch) * ease(2.2);
     this.yaw += this.roll * 0.75 * dt; // banking turns the jet
     this.model.rotation.set(this.pitch, this.yaw, this.roll);
     this.velocity.set(0, 0, -this.speed).applyEuler(this.model.rotation);
+    if (s.active) this.perform(s, swing);
     this.position.addScaledVector(this.velocity, dt);
-    this.position.y = Math.min(this.position.y, CEILING);
+    // A loop may go above the ceiling; afterwards the jet sinks back to it.
+    if (s.guided) this.over = Math.max(CEILING, this.position.y);
+    else this.over = Math.max(CEILING, this.over - 45 * dt);
+    this.position.y = Math.min(this.position.y, this.over);
     const f = this.model.userData.flame, power = (this.speed - BRAKE) / (BOOST - BRAKE);
     f.scale.set(1, 1, 0.25 + power * 1.3 + Math.random() * 0.12);
     if (this.position.y < Math.max(0, heightAt(this.position.x, this.position.z)) + 2) {
       this.crash();
     }
+  }
+  // Lays the stunt over the normal flight.
+  perform(s, [x0, y0]) {
+    const base = this.model.quaternion.clone(), [x, y] = s.swing;
+    this.velocity.set(0, 0, -this.speed).applyAxisAngle(RIGHT, s.mid).applyQuaternion(base);
+    if (s.turn) this.position.add(new THREE.Vector3(x - x0, y - y0, 0).applyQuaternion(s.path).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.yaw));
+    this.model.quaternion.multiply(s.body);
   }
   crash() { this.crashed = true; this.model.visible = false; }
 }

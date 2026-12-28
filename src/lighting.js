@@ -51,7 +51,7 @@ export class Lighting {
   }
 
   update(jet) {
-    const c = this.center.set(-Math.sin(jet.yaw), 0, -Math.cos(jet.yaw)).multiplyScalar(110).add(jet.position);
+    const c = this.center.set(-Math.sin(jet.yaw), 0, -Math.cos(jet.yaw)).multiplyScalar(110 * jet.stunts.ahead).add(jet.position);
     for (const axis of [this.right, this.up]) {
       const d = c.dot(axis);
       c.addScaledVector(axis, Math.round(d / this.texel) * this.texel - d);

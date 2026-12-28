@@ -1,6 +1,6 @@
 // Keyboard and touch, merged into { x: right, y: climb, boost, brake }.
 export class Input {
-  constructor(canvas, boostButton) {
+  constructor(canvas, boostButton, tricks) {
     this.keys = new Set();
     this.stick = { x: 0, y: 0 };
     this.touchBoost = false;
@@ -8,6 +8,19 @@ export class Input {
     addEventListener('keydown', e => { if (used.test(e.code)) { this.keys.add(e.code); e.preventDefault(); } });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
+
+    // Tricks. A tap counts even when it is shorter than a frame.
+    const KEYS = { KeyQ: 'left', KeyE: 'right', KeyF: 'loop', KeyG: 'back', KeyX: 'cobra', KeyV: 'flip', KeyC: 'side' };
+    this.held = new Set(); this.tapped = new Set();
+    const down = name => { this.held.add(name); this.tapped.add(name); };
+    addEventListener('keydown', e => { if (KEYS[e.code] && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) down(KEYS[e.code]); });
+    addEventListener('keyup', e => this.held.delete(KEYS[e.code]));
+    addEventListener('blur', () => this.held.clear());
+    for (const b of tricks.children) {
+      let name;
+      b.addEventListener('pointerdown', () => { name = b.dataset.do === 'roll' ? (this.stick.x < -0.15 ? 'left' : 'right') : b.dataset.do; down(name); });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => this.held.delete(name));
+    }
 
     let id = null, sx = 0, sy = 0;
     const clamp = v => Math.max(-1, Math.min(1, v / 80));
@@ -27,7 +40,11 @@ export class Input {
   read() {
     const on = (...c) => (c.some(k => this.keys.has(k)) ? 1 : 0);
     const clamp = v => Math.max(-1, Math.min(1, v));
+    const tap = this.tapped, now = k => this.held.has(k) || tap.has(k);
+    this.tapped = new Set();
     return {
+      roll: now('left') - now('right') ? (now('left') ? -1 : 1) : 0, flip: now('flip'), side: now('side'),
+      loop: tap.has('loop'), back: tap.has('back'), cobra: tap.has('cobra'),
       x: clamp(on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + this.stick.x),
       y: clamp(on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') + this.stick.y),
       boost: !!on('ShiftLeft', 'ShiftRight') || this.touchBoost,

@@ -45,25 +45,32 @@ const landmarks = new Landmarks(scene, terrain.mat);
 const wingmen = new Wingmen(scene, jet, landmarks);
 const film = new Film(jet.model, wingmen.all.map(w => w.model));
 const sound = new Sound();
-const input = new Input(renderer.domElement, $('boost'));
+const input = new Input(renderer.domElement, $('boost'), $('tricks'));
 terrain.update(jet.position, Infinity);
 landmarks.update(jet.position, Infinity);
 
 document.documentElement.classList.toggle('touch', touch);
-$('help').innerHTML = touch ? 'Drag to steer'
-  : `${ONLINE ? 'Click once to start<br>' : ''}W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake${ONLINE ? '' : '<br>R: record video'}`; // ONLINE is set by build.mjs
-setTimeout(() => { $('help').style.opacity = 0; }, 9000);
+$('help').innerHTML = touch ? 'Drag to steer<br>Buttons do the tricks'
+  : `${ONLINE ? 'Click once to start<br>' : ''}W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake<br><br>Q / E: barrel roll<br>F: loop<br>G: turn back over the top<br>X: cobra<br>V: fly upside down (hold)<br>C: fly on your side (hold)${ONLINE ? '' : '<br><br>R: record video'}`; // ONLINE is set by build.mjs
+setTimeout(() => { $('help').style.opacity = 0; }, 15000);
 
 const offset = new THREE.Vector3(), look = new THREE.Vector3(), camPos = new THREE.Vector3();
 function updateCamera(dt, snap = false) {
   if (jet.crashed) return;
   // The offset is smoothed, not the position, so speed never leaves the jet behind.
   offset.set(0, 5.5, 23 + (jet.speed - 130) * 0.05).applyEuler(new THREE.Euler(jet.pitch * 0.6, jet.yaw, 0, 'YXZ'));
-  camPos.lerp(offset, snap ? 1 : 1 - Math.exp(-4 * dt));
+  // In a loop the view goes round with the jet.
+  const round = jet.stunts.guided ? jet.stunts.frame : null, turn = new THREE.Quaternion();
+  if (round) offset.set(0, 5.5, 23 + (jet.speed - 130) * 0.05).applyQuaternion(turn.setFromEuler(new THREE.Euler(jet.pitch * 0.6, jet.yaw, 0, 'YXZ')).multiply(round));
+  camPos.lerp(offset, snap ? 1 : 1 - Math.exp((round ? -11 : -4) * dt));
   camera.position.copy(jet.position).add(camPos);
   camera.position.y = Math.max(camera.position.y, Math.max(0, heightAt(camera.position.x, camera.position.z)) + 3);
-  look.set(0, 2, -40).applyEuler(jet.model.rotation).add(jet.position);
   camera.up.set(0, 1, 0);
+  if (round) camera.up.applyQuaternion(turn);
+  const facing = new THREE.Euler(jet.pitch, jet.yaw, jet.roll, 'YXZ');
+  look.set(0, 2, -40);
+  if (round) look.applyQuaternion(turn.setFromEuler(facing).multiply(round)); else look.applyEuler(facing);
+  look.add(jet.position);
   camera.lookAt(look);
   camera.rotateZ(jet.roll * 0.25);
   camera.fov += (62 + (jet.speed - 130) * 0.13 - camera.fov) * (1 - Math.exp(-3 * dt));
@@ -109,7 +116,7 @@ function step(dt) {
   lighting.update(jet);
   sound.update({
     speed: (jet.speed - BRAKE) / (BOOST - BRAKE), throttle: controls.boost ? 1 : controls.brake ? 0.1 : 0.5,
-    spray: water.wake.strength, turn: Math.min(1, Math.abs(jet.roll) * 0.6 + Math.abs(jet.pitch) * 0.6),
+    spray: water.wake.strength, turn: Math.min(1, Math.abs(jet.roll) * 0.6 + Math.abs(jet.pitch) * 0.6 + jet.stunts.strain),
     crashed: jet.crashed, overWater: heightAt(jet.position.x, jet.position.z) < 0,
   });
   $('spd').textContent = Math.round(jet.speed * 1.944);

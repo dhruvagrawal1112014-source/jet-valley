@@ -23,6 +23,11 @@
   #msg{inset:0;display:grid;place-items:center;font-size:32px;font-weight:600;opacity:0;transition:opacity .2s}
   #rec{right:24px;top:20px;font-size:14px}
   #boost{display:none;position:fixed;right:24px;bottom:24px;width:88px;height:88px;border-radius:50%;border:2px solid #fff;background:#0b1c2a88;color:#fff;font:600 15px inherit;touch-action:none;user-select:none;-webkit-user-select:none}
+  #tricks{display:none;position:fixed;right:24px;bottom:128px;grid-template-columns:repeat(2,58px);gap:10px}
+  #tricks button{height:58px;padding:0;border-radius:50%;border:2px solid #fffb;background:#0b1c2a88;color:#fff;font:600 13px inherit;touch-action:none;user-select:none;-webkit-user-select:none}
+  .touch #tricks{display:grid}
+  @media (max-width:520px){#tricks{right:12px;grid-template-columns:52px;gap:8px}#tricks button{height:52px;font-size:12px}}
+  @media (max-height:460px){#tricks{right:128px;bottom:24px;grid-template-columns:repeat(3,58px)}}
   .touch #boost{display:block}
   @media (max-width:520px){#stats{left:18px}#stats b{font-size:40px}#dials{gap:12px}#dials span{font-size:14px}}
 </style>
@@ -32,6 +37,7 @@
 <div id="stats" class="hud"><div id="quality"><span>GRAPHICS</span><div id="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div id="dials"><div><b id="spd">0</b><span>KTS</span></div><div><b id="alt">0</b><span>FT</span></div></div></div>
 <div id="msg" class="hud"></div>
 <div id="rec" class="hud"></div>
+<div id="tricks"><button data-do="roll">Roll</button><button data-do="loop">Loop</button><button data-do="back">Back</button><button data-do="cobra">Cobra</button><button data-do="flip">Flip</button><button data-do="side">Side</button></div>
 <button id="boost">Boost</button>
 <!--BUNDLE-->
 </body>
