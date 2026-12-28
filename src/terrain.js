@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { terrainMaterial } from './terrain-material.js';
 import { Trees } from './trees.js';
+import { freeForTrees } from './layout.js';
 
 export const SIZE = 600;
-const SEGS = 40, RADIUS = 4, TREES = 70, BED = SEGS * 12;
+const SEGS = 40, RADIUS = 4, TREES = 70, WOODS = 230, BED = SEGS * 12;
 
 const hash = (x, z) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263);
@@ -43,7 +44,25 @@ export function treeSpots(cx, cz) {
     const h = heightAt(x, z);
     if (h >= 9 && h <= 170) spots.push({ x, y: h - 1, z, scale: 0.6 + hash(i, cx + cz * 7) * 0.8, pick: hash(cx * 131 + i, cz * 17 + 3) });
   }
-  return spots;
+  // Woods: thick in some places, open meadow in others.
+  for (let i = 0; i < WOODS; i++) {
+    const x = (cx + hash(cx * 577 + i, cz * 41 + 8)) * SIZE, z = (cz + hash(cx * 83 + 4, cz * 691 + i)) * SIZE;
+    if (noise(x * 0.0085 + 40, z * 0.0085) < 0.5) continue;
+    const h = heightAt(x, z);
+    if (h >= 12 && h <= 185) spots.push({ x, y: h - 1, z, scale: 0.5 + hash(i + 7, cx + cz * 11) * 0.75, pick: hash(cx * 173 + i, cz * 29 + 6) });
+  }
+  return spots.filter(s => freeForTrees(s.x - riverX(s.z), s.z));
+}
+
+// Height of the drawn ground, which is flat between mesh corners; `normal` receives its slope.
+export function meshHeight(x, z, normal) {
+  const cell = SIZE / SEGS, i = Math.floor(x / cell), j = Math.floor(z / cell), f = x / cell - i, g = z / cell - j, at = (a, b) => heightAt((i + a) * cell, (j + b) * cell);
+  const b = at(0, 1), d = at(1, 0);
+  let sx, sz, h;
+  if (f + g < 1) { const a = at(0, 0); sx = d - a; sz = b - a; h = a + f * sx + g * sz; }
+  else { const c = at(1, 1); sx = c - b; sz = c - d; h = c - (1 - f) * sx - (1 - g) * sz; }
+  normal?.set(-sx / cell, 1, -sz / cell).normalize();
+  return h;
 }
 
 export class Terrain {

@@ -9,7 +9,8 @@ const SLOTS = [new THREE.Vector3(-21, 0.5, -17), new THREE.Vector3(25, 6, -46)];
 const TIP = 6.95, POINTS = 46;
 
 export class Wingmen {
-  constructor(scene, jet) {
+  constructor(scene, jet, landmarks) {
+    this.landmarks = landmarks;
     const keep = jet.model.userData;
     jet.model.userData = {};
     this.all = SLOTS.map((slot, i) => {
@@ -35,6 +36,14 @@ export class Wingmen {
     // The slot leans with the player's bank, and each pilot reacts a little late.
     const t = this.time, target = w.slot.clone(), lean = jet.roll * 0.45, ease = k => 1 - Math.exp(-k * dt), before = w.model.position.clone();
     target.set(w.slot.x * Math.cos(lean), w.slot.y + w.slot.x * Math.sin(lean) + jet.pitch * 9, w.slot.z);
+    // Something in the way: line up ahead of the player, along the same safe path.
+    if (dt && (w.look = (w.look ?? 0) - dt) <= 0) {
+      w.look = 0.1;
+      const ahead = v => new THREE.Vector3(-Math.sin(jet.yaw) * v, 0, -Math.cos(jet.yaw) * v).add(w.model.position), wide = new THREE.Vector3(w.slot.x, w.slot.y, w.slot.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, jet.yaw).add(jet.position);
+      if ([10, 50, 95, 145, 200, 260].some(v => this.landmarks.blocked(ahead(v), 9) || this.landmarks.blocked(ahead(v).sub(w.model.position).add(wide), 9))) w.tuck = 1.2;
+    }
+    w.tuck = Math.max(0, (w.tuck ?? 0) - dt);
+    if (w.tuck > 0) target.set(w.slot.x * 0.08, 1.5 + w.i * 2, -34 - w.i * 24);
     target.x += Math.sin(t * 0.55 + w.i * 2.1) * 1.3; target.y += Math.sin(t * 0.8 + w.i * 1.3) * 0.8; target.z += Math.sin(t * 0.37 + w.i) * 2.2;
     w.offset.lerp(target, dt ? ease(2.1) : 1);
     const p = w.model.position.copy(w.offset).applyAxisAngle(THREE.Object3D.DEFAULT_UP, jet.yaw).add(jet.position);

@@ -107,17 +107,20 @@ export class Wreck {
 
   get bodies() { return [...this.parts, ...this.shards]; }
 
-  start(jet) {
+  start(jet, hit = null, landmarks = null) {
     const speed = jet.velocity.length(), heading = jet.velocity.clone().normalize(), at = jet.position.clone(), n = V();
     this.active = this.group.visible = true;
     this.time = this.owed = 0; this.fire = BURN;
     this.known.clear(); this.puffs.clear();
-    const wet = this.wet = this.ground(at.x, at.z, n) < 0;
+    const wet = this.wet = this.ground(at.x, at.z, n) < 0 && !hit;
+    this.landmarks = landmarks;
+    this.near = landmarks ? landmarks.around(at, 170) : []; // solids the pieces can strike
+    if (hit) n.copy(hit.normal);
     if (wet) n.set(0, 1, 0);
     // Head-on hits shatter and scatter the jet; grazing ones leave most of its speed.
     const hard = THREE.MathUtils.clamp(-heading.dot(n) * 1.5, 0.1, 1);
     // Begin where the whole aircraft is still clear of the slope it flew into.
-    const low = V(), slope = V(), clear = () => this.parts.every(({ home }) => { low.copy(home).applyQuaternion(jet.model.quaternion).add(at); return low.y > this.ground(low.x, low.z, slope) + 0.3; });
+    const low = V(), slope = V(), clear = () => this.parts.every(({ home }) => { low.copy(home).applyQuaternion(jet.model.quaternion).add(at); return low.y > this.ground(low.x, low.z, slope) + 0.3 && !(hit && landmarks.blocked(low, 0.6, this.near)); });
     for (let i = 0; i < 24 && !clear(); i++) at.addScaledVector(heading, -0.4).addScaledVector(n, 0.1);
     this.origin = at.clone();
 
@@ -140,7 +143,10 @@ export class Wreck {
     const throwOut = (a, b) => dir.set(between(-1, 1), between(-1, 1), between(-1, 1)).normalize().multiplyScalar(between(a, b)).addScaledVector(n, b * 0.6).add(drift);
     // Water or soil thrown up from the surface in uneven jets around the point of impact.
     const foot = V();
-    for (let k = 0; k < 16; k++) {
+    if (hit) { // steel and stone: a shower of sparks and grey dust instead of soil
+      for (let i = 0; i < 90; i++) P.emit(hit.point, throwOut(8, 34), { size: between(0.25, 0.6), grow: 0.2, life: between(0.4, 1.3), heat: 1.1, tint: 0.1, alpha: 0.9, drag: 0.9, rise: -G });
+      for (let i = 0; i < 40; i++) P.emit(hit.point, throwOut(2, 12), { size: between(1.2, 3), grow: 2.4, life: between(1, 2.6), tint: 0.3, alpha: 0.5, drag: 1.6, rise: -2 });
+    } else for (let k = 0; k < 16; k++) {
       const a = between(0, 6.283), out = between(1, 9), up = wet ? between(14, 32) : between(7, 24) * (0.6 + hard * 0.4), x = Math.cos(a), z = Math.sin(a), reach = between(0.5, 5);
       for (let i = 0; i < 15; i++) {
         const t = (i + Math.random()) / 15; // slow, thick base; fast, thin tip
@@ -174,6 +180,20 @@ export class Wreck {
     const impulse = j => { b.v.addScaledVector(j, 1 / b.mass); b.w.add(invInertia(x.crossVectors(r, j))); };
     const give = d => 1 / b.mass + x.copy(invInertia(x.crossVectors(r, d))).cross(r).dot(d); // speed gained at the point per unit of push
 
+    // Bridges and buildings: bounce off, scrape along, or come to rest on top.
+    if (this.near.length) {
+      const c = this.landmarks.contact(b.p, Math.min(b.reach * 0.55, 1.6), this.near);
+      if (c) {
+        const into = b.v.dot(c.n);
+        b.p.addScaledVector(c.n, Math.min(c.depth, 1.2));
+        if (into < 0) {
+          b.v.addScaledVector(c.n, -into * (into < -3 ? 1.32 : 1));
+          b.v.multiplyScalar(into < -3 ? 0.86 : Math.exp(-2.4 * dt)); b.w.multiplyScalar(into < -3 ? 0.9 : Math.exp(-4 * dt));
+          if (into < -9 && this.time - b.puffed > 0.08) { b.puffed = this.time; for (let i = 0; i < 5; i++) this.puffs.emit(b.p, vp.set(between(-6, 6), between(-2, 7), between(-6, 6)).addScaledVector(b.v, 0.2), { size: between(0.2, 0.5), grow: 0.2, life: between(0.3, 0.8), heat: 1, tint: 0.1, alpha: 0.9, drag: 1, rise: -G }); }
+        }
+        if (c.n.y > 0.8 && b.v.length() < 0.5) { b.rest = true; b.v.set(0, 0, 0); b.w.set(0, 0, 0); return; }
+      }
+    }
     const floor = this.ground(b.p.x, b.p.z, n);
     if (floor < 0 && b.p.y < b.reach * 0.5) {
       const under = THREE.MathUtils.clamp(0.5 - b.p.y / Math.max(b.reach, 0.4), 0, 1);

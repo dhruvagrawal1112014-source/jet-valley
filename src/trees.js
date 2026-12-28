@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { maskSun } from './sunmask.js';
 
-const NEAR = 420, STEP = 12, MOST = 400; // m drawn in detail (covers the sun shadow map), m between updates, trees
+const NEAR = 420, STEP = 12, MOST = 700; // m drawn in detail (covers the sun shadow map), m between updates, trees
 const HEIGHT = 14.6, BOTTOM = 2; // m, for a tree of scale 1
 
 let seed = 11;

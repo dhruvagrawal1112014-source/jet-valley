@@ -41,8 +41,8 @@ const terrain = new Terrain(scene, touch ? 4 : 8);
 const water = new Water(scene, terrain.bed, touch ? 0.35 : 0.5, atmosphere, dome);
 const jet = new Jet(scene);
 const wreck = new Wreck(scene, jet, water.foamMap);
-const landmarks = new Landmarks(scene);
-const wingmen = new Wingmen(scene, jet);
+const landmarks = new Landmarks(scene, terrain.mat);
+const wingmen = new Wingmen(scene, jet, landmarks);
 const film = new Film(jet.model, wingmen.all.map(w => w.model));
 const sound = new Sound();
 const input = new Input(renderer.domElement, $('boost'));
@@ -79,12 +79,16 @@ addEventListener('resize', resize);
 resize();
 
 let respawnIn = 0;
+const before = new THREE.Vector3();
 function step(dt) {
   const wasCrashed = jet.crashed;
   const controls = input.read();
+  before.copy(jet.position);
   jet.update(dt, controls);
+  const hit = wasCrashed || jet.crashed ? null : landmarks.hit(before, jet);
+  if (hit) { jet.position.copy(hit.position); jet.crash(); }
   if (jet.crashed && !wasCrashed) {
-    wreck.start(jet);
+    wreck.start(jet, hit, landmarks);
     respawnIn = 1.6;
     $('msg').textContent = 'Crashed';
     $('msg').style.opacity = 1;
@@ -96,6 +100,7 @@ function step(dt) {
   }
   terrain.update(jet.position);
   landmarks.update(jet.position);
+  landmarks.animate(dt, jet.position);
   wingmen.update(dt, jet);
   updateCamera(dt);
   water.update(dt, jet);
@@ -118,6 +123,7 @@ renderer.setRenderTarget(frame);
 renderer.compile(scene, camera);
 renderer.setRenderTarget(null);
 wreck.group.visible = wreck.puffs.points.visible = false;
+landmarks.ready();
 // The scene in linear light: sun test map, mirrored view, the scene itself, then the air in front.
 function expose() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());

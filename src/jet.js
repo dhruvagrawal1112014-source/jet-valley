@@ -126,8 +126,8 @@ export class Jet {
     const f = this.model.userData.flame, power = (this.speed - BRAKE) / (BOOST - BRAKE);
     f.scale.set(1, 1, 0.25 + power * 1.3 + Math.random() * 0.12);
     if (this.position.y < Math.max(0, heightAt(this.position.x, this.position.z)) + 2) {
-      this.crashed = true;
-      this.model.visible = false;
+      this.crash();
     }
   }
+  crash() { this.crashed = true; this.model.visible = false; }
 }
