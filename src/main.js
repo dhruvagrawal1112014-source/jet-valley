@@ -62,7 +62,9 @@ landmarks.update(jet.position, Infinity);
 
 document.documentElement.classList.toggle('touch', touch);
 $('help').innerHTML = touch ? 'Drag to steer<br>Guns fire by themselves'
-  : `${ONLINE ? 'Click once to start<br>' : ''}W / S: climb, dive<br>A / D: turn<br>Shift: boost<br>Space: brake<br><br>J: guns (hold)<br>K: missile<br>P: pause, jets, music<br><br>Q / E: barrel roll<br>F: loop<br>G: turn back over the top<br>X: cobra<br>V: fly upside down (hold)<br>C: fly on your side (hold)${ONLINE ? '' : '<br><br>R: record video'}`; // ONLINE is set by build.mjs
+  : [ONLINE && 'Click once to start', 'W / S: climb, dive', 'A / D: turn', 'Shift: boost', 'Space: brake', '', 'J: guns (hold)', 'K: missile', 'P: pause, jets, music', !ONLINE && 'R: record video', '', // ONLINE is set by build.mjs
+    'Q / E: barrel roll', 'F: loop', 'G: turn back over the top', 'X: cobra', 'V: fly upside down (hold)', 'C: fly on your side (hold)'].filter(l => l !== false)
+    .join('<br>').split('<br><br>').map(group => `<div>${group}</div>`).join('');
 setTimeout(() => { $('help').style.opacity = 0; }, 15000);
 
 const offset = new THREE.Vector3(), look = new THREE.Vector3(), camPos = new THREE.Vector3();

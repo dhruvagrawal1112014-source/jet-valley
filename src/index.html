@@ -77,6 +77,9 @@
   @media (max-width:760px){#mission{top:106px;max-width:none;left:24px;right:auto;width:46vw;transform:none;text-align:left;font-size:18px}#score{font-size:38px}#times{font-size:26px}#feed{font-size:17px}#alert{top:176px;font-size:19px}#alert.red{font-size:23px}#hull>i{width:96px}#panel{padding:20px;background:#0b1620cc;gap:14px}#final{font-size:68px}}
   @media (max-width:760px){.touch #help{top:290px} html:not(.touch) #mission{top:20px;left:256px;width:calc(100vw - 440px);min-width:120px}}
   @media (max-width:520px){#arms{right:76px;bottom:126px} #hull span{display:none}}
+  #help div+div{margin-top:20px}
+  /* Short windows: the keys in columns, well above the speed */
+  @media (max-height:640px){html:not(.touch) #help{top:92px;right:24px;display:flex;flex-wrap:wrap;gap:8px 22px;font:500 15px/1.1 Barlow Condensed,Arial Narrow,sans-serif} html:not(.touch) #help div{margin:0} html:not(.touch) #title{top:max(44%,200px)} html:not(.touch) #alert{top:48px} html:not(.touch) #mission{top:14px}}
   @media (max-height:520px){#alert{top:48px}#mission{top:14px;left:50%;transform:translateX(-50%);width:auto;text-align:center}#final{font-size:52px}#panel{justify-content:flex-start;gap:10px;padding:14px 20px;width:min(560px,100%)}#jets{grid-template-columns:repeat(4,1fr)}#jets svg,#jets span{display:none}#jets button{display:block;text-align:center}#mission{font-size:17px}}
   @media (prefers-reduced-motion:reduce){#alert.red span{animation:none}}
   @media (max-width:520px){#stats{left:18px}#stats b{font-size:40px}#dials{gap:12px}#dials span{font-size:14px}}
