@@ -6,7 +6,7 @@ const source = readFileSync('src/index.html', 'utf8');
 // Barlow Condensed, SIL Open Font License 1.1, (c) 2017 The Barlow Project Authors.
 const fonts = [['italic', 800, '800-italic'], ['normal', 600, '600-normal']].map(([style, weight, file]) =>
   `@font-face{font-family:Barlow Condensed;font-style:${style};font-weight:${weight};src:url(data:font/woff2;base64,${readFileSync(`node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-${file}.woff2`, 'base64')})}`).join('\n  ');
-const about = '<meta name="claude:search" content="A 3D flying game. Steer a fighter jet through an endless river valley at sunset, skim the water, fly through clouds and avoid the mountains. Works with a keyboard or by dragging on a touch screen. A flight simulator style arcade game with realistic light, sea and sky.">';
+const about = '<meta name="claude:search" content="A 3D jet fighter game. Fly through an endless river valley with cities and bridges, shoot down waves of enemy jets and airships, do loops and rolls for combo points, finish missions and unlock new jets. The sky changes from sunset to night, storm and sunrise, and crashes replay in slow motion. Works with a keyboard or a touch screen.">';
 for (const online of [false, true]) {
   const out = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false, define: { ONLINE: String(online) } });
   const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
